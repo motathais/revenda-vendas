@@ -1,0 +1,13 @@
+# Ambiente publicado pelo pipeline de CD. A tag da imagem (SHA do commit) é
+# definida pelo pipeline com "kustomize edit set image" antes do apply.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - escalonamento.yaml
+
+images:
+  - name: revenda/vendas
+    newName: ghcr.io/motathais/revenda-vendas
+    newTag: latest

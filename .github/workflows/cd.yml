@@ -1,0 +1,149 @@
+# Entrega contínua do serviço de vendas. Roda quando um Pull Request é mesclado na main.
+#
+# 1. Reexecuta todo o CI sobre o código mesclado.
+# 2. Constrói e publica a imagem em ghcr.io/<dono>/revenda-vendas (tag = SHA).
+# 3. Aplica o Secret e os manifests deste serviço no cluster de produção e
+#    aguarda a atualização. Os outros serviços não são tocados.
+# 4. Roda o teste ponta a ponta contra o endereço público da plataforma.
+#
+# Configuração (Settings > Secrets and variables > Actions, environment "producao"):
+#   Secrets:   KUBECONFIG_BASE64 (kubeconfig em base64), SENHA_BANCO_VENDAS, SEGREDO_WEBHOOK_PAGAMENTO
+#   Variáveis: URL_PUBLICA (endereço público do ponto de entrada)
+#   Para o teste final também: ADMIN_SENHA e SEGREDO_WEBHOOK_PAGAMENTO
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-producao-vendas
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  publicar:
+    name: Publicar imagem
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nome da imagem em minúsculas
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=sha,format=long,prefix=
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  implantar:
+    name: Implantação em produção
+    needs: publicar
+    runs-on: ubuntu-latest
+    environment:
+      name: producao
+      url: ${{ vars.URL_PUBLICA }}
+    env:
+      KUBECONFIG_BASE64: ${{ secrets.KUBECONFIG_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar se o cluster está configurado
+        id: cluster
+        run: |
+          if [ -z "$KUBECONFIG_BASE64" ]; then
+            echo "::warning::KUBECONFIG_BASE64 não configurado. Imagem publicada, implantação não executada."
+            echo "configurado=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configurado=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: azure/setup-kubectl@v4
+        if: steps.cluster.outputs.configurado == 'true'
+
+      - name: Configurar acesso ao cluster
+        if: steps.cluster.outputs.configurado == 'true'
+        run: |
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_BASE64" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+          kubectl cluster-info
+
+      - name: Aplicar Secret
+        if: steps.cluster.outputs.configurado == 'true'
+        env:
+          SENHA_BANCO_VENDAS: ${{ secrets.SENHA_BANCO_VENDAS }}
+          SEGREDO_WEBHOOK_PAGAMENTO: ${{ secrets.SEGREDO_WEBHOOK_PAGAMENTO }}
+        run: bash ./scripts/criar-segredos-k8s.sh
+
+      - name: Definir a imagem desta versão
+        if: steps.cluster.outputs.configurado == 'true'
+        working-directory: implantacao/k8s/ambientes/producao
+        run: |
+          command -v kustomize || curl -sSfL "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash -s -- /usr/local/bin
+          kustomize edit set image "revenda/vendas=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          kustomize build . | grep "image:" | sort -u
+
+      - name: Aplicar manifests e aguardar a atualização
+        if: steps.cluster.outputs.configurado == 'true'
+        run: |
+          kubectl apply -k implantacao/k8s/ambientes/producao
+          kubectl -n revenda-vendas rollout status statefulset/vendas-db --timeout=300s
+          kubectl -n revenda-vendas rollout status deployment/vendas --timeout=300s
+
+  teste-publicado:
+    name: Teste ponta a ponta no ambiente publicado
+    needs: implantar
+    runs-on: ubuntu-latest
+    environment: producao
+    steps:
+      - name: Baixar o teste ponta a ponta da plataforma
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ vars.REPO_PLATAFORMA || 'revenda-plataforma' }}
+          token: ${{ secrets.TOKEN_LEITURA_REPOS || github.token }}
+
+      - name: Executar
+        env:
+          URL_BASE: ${{ vars.URL_PUBLICA }}
+          ADMIN_SENHA: ${{ secrets.ADMIN_SENHA }}
+          SEGREDO_WEBHOOK_PAGAMENTO: ${{ secrets.SEGREDO_WEBHOOK_PAGAMENTO }}
+        run: |
+          if [ -z "$URL_BASE" ]; then
+            echo "::warning::URL_PUBLICA não configurada. Teste no ambiente publicado não executado."
+            exit 0
+          fi
+          python3 scripts/ponta_a_ponta.py

@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vendas-config
+  namespace: revenda-vendas
+data:
+  AMBIENTE: producao
+  NIVEL_LOG: INFO
+  URL_JWKS_IDENTIDADE: http://identidade.revenda-identidade.svc.cluster.local:8000/identidade/.well-known/jwks.json
+  EMISSOR_IDENTIDADE: revenda-identidade
+  AUDIENCIA_IDENTIDADE: revenda-api
+  TOLERANCIA_WEBHOOK_SEGUNDOS: "300"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vendas
+  namespace: revenda-vendas
+  labels: { app: vendas }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: { app: vendas }
+  template:
+    metadata:
+      labels: { app: vendas, app.kubernetes.io/part-of: revenda }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: migracao
+          image: revenda/vendas
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: SENHA_BANCO
+              valueFrom: { secretKeyRef: { name: vendas-segredos, key: SENHA_BANCO } }
+            - name: URL_BANCO
+              value: postgresql+psycopg://vendas:$(SENHA_BANCO)@vendas-db:5432/vendas
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+      containers:
+        - name: vendas
+          image: revenda/vendas
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom:
+            - configMapRef: { name: vendas-config }
+          env:
+            - name: SENHA_BANCO
+              valueFrom: { secretKeyRef: { name: vendas-segredos, key: SENHA_BANCO } }
+            - name: URL_BANCO
+              value: postgresql+psycopg://vendas:$(SENHA_BANCO)@vendas-db:5432/vendas
+            - name: SEGREDO_WEBHOOK_PAGAMENTO
+              valueFrom: { secretKeyRef: { name: vendas-segredos, key: SEGREDO_WEBHOOK_PAGAMENTO } }
+          startupProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /saude/pronto, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /saude/vivo, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 384Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vendas
+  namespace: revenda-vendas
+  labels: { app: vendas }
+spec:
+  selector: { app: vendas }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+# O serviço de vendas só recebe tráfego vindo do ponto de entrada.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vendas-acesso
+  namespace: revenda-vendas
+spec:
+  podSelector:
+    matchLabels: { app: vendas }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: revenda-entrada }
+      ports:
+        - { protocol: TCP, port: 8000 }

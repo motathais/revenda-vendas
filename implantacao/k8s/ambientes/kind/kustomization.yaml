@@ -1,0 +1,29 @@
+# Cluster local (kind) e validação de implantação no CI. Usa a imagem construída na
+# própria máquina e carregada no cluster com "kind load docker-image".
+#
+# O serviço roda em modo "desenvolvimento", como no docker compose. Em "producao"
+# ele exige um segredo de webhook diferente do padrão de desenvolvimento, e o
+# cluster local usa justamente esse padrão para que scripts/ponta_a_ponta.py e
+# scripts/simular_pagamento.py funcionem sem configuração extra.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+images:
+  - name: revenda/vendas
+    newName: revenda/vendas
+    newTag: local
+
+patches:
+  - target: { kind: Deployment, name: vendas }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target: { kind: ConfigMap, name: vendas-config }
+    patch: |-
+      - op: replace
+        path: /data/AMBIENTE
+        value: desenvolvimento

@@ -1,0 +1,83 @@
+# Banco exclusivo do serviço de vendas (veículos e transações de venda).
+# Em um ambiente gerenciado de nuvem, este StatefulSet pode ser trocado por um
+# banco gerenciado (RDS, Cloud SQL) sem alterar o serviço, apenas o URL_BANCO.
+apiVersion: v1
+kind: Service
+metadata:
+  name: vendas-db
+  namespace: revenda-vendas
+  labels: { app: vendas-db }
+spec:
+  selector: { app: vendas-db }
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: vendas-db
+  namespace: revenda-vendas
+  labels: { app: vendas-db }
+spec:
+  serviceName: vendas-db
+  replicas: 1
+  selector:
+    matchLabels: { app: vendas-db }
+  template:
+    metadata:
+      labels: { app: vendas-db, app.kubernetes.io/part-of: revenda }
+    spec:
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - { name: POSTGRES_DB, value: vendas }
+            - { name: POSTGRES_USER, value: vendas }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: vendas-segredos, key: SENHA_BANCO } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "vendas", "-d", "vendas"] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", "vendas", "-d", "vendas"] }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - { name: dados, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata:
+        name: dados
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Somente os pods do serviço de vendas podem abrir conexão com este banco.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vendas-db-somente-do-servico
+  namespace: revenda-vendas
+spec:
+  podSelector:
+    matchLabels: { app: vendas-db }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app: vendas }
+      ports:
+        - { protocol: TCP, port: 5432 }
