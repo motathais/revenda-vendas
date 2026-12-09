@@ -1,10 +1,3 @@
-"""Tradução de erros para respostas HTTP com formato único.
-
-Todas as respostas de erro seguem o formato {"erro": {"codigo", "mensagem"}}, o que
-facilita o tratamento no frontend. O status é escolhido pela família do erro de
-domínio, e não por cada erro individual.
-"""
-
 import logging
 
 from fastapi import FastAPI, Request, status

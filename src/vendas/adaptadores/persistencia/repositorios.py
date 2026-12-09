@@ -1,11 +1,3 @@
-"""Repositórios SQLAlchemy do contexto de Vendas.
-
-As gravações de alteração usam controle de concorrência otimista. O UPDATE só
-afeta a linha se a coluna versao ainda for a mesma que foi lida. Se outra transação
-já alterou o registro, nenhuma linha é afetada e a operação falha com
-ConflitoConcorrencia, em vez de sobrescrever silenciosamente o trabalho alheio.
-"""
-
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from decimal import Decimal

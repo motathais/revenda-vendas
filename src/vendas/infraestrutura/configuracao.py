@@ -1,9 +1,3 @@
-"""Configuração lida de variáveis de ambiente (ou de um arquivo .env local).
-
-O nome de cada variável é o nome do campo em maiúsculas. Por exemplo, o campo
-segredo_webhook_pagamento é lido da variável SEGREDO_WEBHOOK_PAGAMENTO.
-"""
-
 from functools import lru_cache
 from typing import Literal
 

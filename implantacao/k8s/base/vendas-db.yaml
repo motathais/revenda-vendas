@@ -1,6 +1,3 @@
-# Banco exclusivo do serviço de vendas (veículos e transações de venda).
-# Em um ambiente gerenciado de nuvem, este StatefulSet pode ser trocado por um
-# banco gerenciado (RDS, Cloud SQL) sem alterar o serviço, apenas o URL_BANCO.
 apiVersion: v1
 kind: Service
 metadata:

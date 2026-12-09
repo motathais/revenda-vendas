@@ -1,23 +1,3 @@
-"""Entidade Venda (a compra de um veículo) e seu ciclo de vida.
-
-    AGUARDANDO_PAGAMENTO -> CONCLUIDA  pagamento aprovado (efetivação da compra)
-    AGUARDANDO_PAGAMENTO -> CANCELADA  pagamento recusado ou cancelamento
-
-Do ponto de vista da revenda é uma venda. Do ponto de vista do comprador é uma
-compra, e é por isso que a API usa o recurso /compras.
-
-A venda guarda apenas o identificador do comprador (comprador_id), que vem do token
-emitido pelo serviço de identidade. Nenhum dado pessoal do comprador é armazenado
-aqui, o que mantém os dados de clientes separados dos dados transacionais.
-
-O preço é copiado do veículo no momento da compra. Assim, o valor cobrado fica
-registrado mesmo que o cadastro do veículo mude depois.
-
-Cada transição da venda altera também o veículo (reservar, vender, liberar). As duas
-mudanças acontecem juntas, dentro da mesma transação, para que nunca exista uma venda
-concluída com o veículo ainda disponível, nem um veículo reservado sem venda pendente.
-"""
-
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal

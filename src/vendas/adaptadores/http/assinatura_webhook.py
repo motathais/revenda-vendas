@@ -1,16 +1,3 @@
-"""Verificação da assinatura das notificações de pagamento.
-
-O meio de pagamento assina cada notificação com HMAC-SHA256 usando um segredo
-compartilhado. A assinatura cobre o instante do envio e o corpo exato da requisição:
-
-    X-Webhook-Instante:   1763500000
-    X-Webhook-Assinatura: sha256=<hex de HMAC(segredo, "<instante>.<corpo>")>
-
-Isso garante que a notificação veio de quem conhece o segredo, que o corpo não foi
-alterado e que ela não é uma cópia antiga reenviada (instantes fora da janela de
-tolerância são recusados).
-"""
-
 import hashlib
 import hmac
 import time

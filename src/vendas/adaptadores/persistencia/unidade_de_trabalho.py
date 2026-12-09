@@ -12,12 +12,6 @@ from vendas.dominio.erros import ConflitoConcorrencia
 
 
 class UnidadeDeTrabalhoSqlAlchemy:
-    """Uma transação por caso de uso. O que não for confirmado com confirmar() é desfeito.
-
-    Uma violação do índice único de venda ativa (duas compras simultâneas do mesmo
-    veículo que passaram pela verificação de versão) vira ConflitoConcorrencia.
-    """
-
     def __init__(self, fabrica_sessoes: sessionmaker[Session]) -> None:
         self._fabrica_sessoes = fabrica_sessoes
 

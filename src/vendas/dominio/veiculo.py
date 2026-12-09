@@ -1,18 +1,3 @@
-"""Entidade Veiculo e seu ciclo de vida.
-
-Um veículo passa por três estados:
-
-    DISPONIVEL -> RESERVADO   quando um comprador inicia a compra
-    RESERVADO  -> VENDIDO     quando o pagamento é aprovado
-    RESERVADO  -> DISPONIVEL  quando a compra é cancelada ou o pagamento é recusado
-
-Somente veículos DISPONIVEL podem ser editados. Isso impede, por exemplo, alterar o
-preço de um carro que já tem uma compra em andamento.
-
-O campo versao é usado para controle de concorrência otimista. Se dois compradores
-tentarem reservar o mesmo veículo ao mesmo tempo, apenas a primeira gravação passa.
-"""
-
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation

@@ -1,13 +1,3 @@
-"""Tabelas do banco de vendas.
-
-vendas.comprador_id não tem chave estrangeira porque o comprador vive em outro
-serviço e em outro banco. É apenas o identificador recebido no token.
-
-O índice único parcial uq_vendas_veiculo_ativo garante, no próprio banco, que um
-veículo tenha no máximo uma venda ativa (aguardando pagamento ou concluída). É uma
-segunda barreira, além do controle de versão feito pela aplicação.
-"""
-
 import uuid
 from datetime import datetime
 from decimal import Decimal
