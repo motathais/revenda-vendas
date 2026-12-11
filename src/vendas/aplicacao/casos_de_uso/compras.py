@@ -1,14 +1,3 @@
-"""Casos de uso de compra de veículos.
-
-O fluxo de compra tem duas etapas:
-
-1. ComprarVeiculo: o comprador autenticado inicia a compra. O veículo é reservado
-   e é gerado um código de pagamento (codigo_pagamento).
-2. ProcessarNotificacaoPagamento: o meio de pagamento avisa, via webhook, se o
-   pagamento foi aprovado ou recusado. Aprovado efetiva a compra (veículo vendido).
-   Recusado cancela a compra (veículo volta a ficar disponível).
-"""
-
 import logging
 from uuid import UUID
 

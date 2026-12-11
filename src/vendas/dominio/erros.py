@@ -1,10 +1,3 @@
-"""Erros de domínio do contexto de Vendas.
-
-As classes base agrupam os erros por natureza. A camada HTTP traduz cada família
-para um status (422, 409, 404, 403, 401, 503) sem conhecer os erros individuais.
-"""
-
-
 class ErroDominio(Exception):
     codigo = "erro_dominio"
 

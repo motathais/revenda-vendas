@@ -1,9 +1,3 @@
-"""Raiz de composição do serviço de vendas.
-
-Aqui as portas recebem suas implementações concretas. Cada caso de uso é criado
-com uma unidade de trabalho nova, então cada requisição tem a sua própria transação.
-"""
-
 from sqlalchemy.orm import Session, sessionmaker
 
 from vendas.adaptadores.autenticacao.verificador_jwt import VerificadorJwt

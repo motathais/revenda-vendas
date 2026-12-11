@@ -1,4 +1,3 @@
-# Escala horizontal por uso de CPU. Requer o metrics-server no cluster.
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

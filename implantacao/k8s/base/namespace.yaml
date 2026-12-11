@@ -1,9 +1,7 @@
-        # Namespace do contexto de Vendas. Guarda veículos e vendas, e conhece o
-# comprador apenas pelo identificador recebido no token.
-        apiVersion: v1
-        kind: Namespace
-        metadata:
-          name: revenda-vendas
-          labels:
-            app.kubernetes.io/part-of: revenda
-            pod-security.kubernetes.io/enforce: baseline
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: revenda-vendas
+  labels:
+    app.kubernetes.io/part-of: revenda
+    pod-security.kubernetes.io/enforce: baseline

@@ -1,11 +1,3 @@
-# Integração contínua do serviço de vendas. Roda em todo Pull Request para a main e
-# também é chamado pelo CD antes de publicar. Um PR só pode ser mesclado com
-# todos os jobs verdes (proteção da branch main).
-#
-# Os dois últimos jobs testam este serviço junto com o resto da plataforma:
-# baixam o outro serviço e o repositório revenda-plataforma, sobem tudo e rodam o
-# fluxo de negócio completo. Assim, uma mudança aqui que quebre a integração
-# com o outro serviço é barrada no próprio PR.
 name: CI
 
 on:

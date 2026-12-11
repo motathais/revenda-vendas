@@ -1,14 +1,3 @@
-"""Validação dos tokens emitidos pelo serviço de identidade.
-
-O serviço de vendas não tem acesso ao banco de identidade nem a segredos
-compartilhados. Ele busca a chave pública no endpoint JWKS do serviço de identidade
-(com cache) e confere assinatura, emissor, audiência e validade de cada token.
-
-O papel do usuário é lido da claim "papel". Se a identidade um dia for trocada por
-Cognito, Auth0 ou Keycloak, é aqui que essa leitura precisa ser ajustada, porque
-cada provedor guarda o papel em um campo diferente do token.
-"""
-
 from collections.abc import Callable
 from typing import Any
 from uuid import UUID
